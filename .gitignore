@@ -1,0 +1,31 @@
+# Virtual environments & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+cache/
+
+# Large model weights & offline wheels (exceed GitHub 100MB file limit)
+models/*
+!models/README.md
+wheelhouse/
+
+# Raw microscopy images & experimental outputs (never commit lab data)
+*.lif
+*.tif
+*.tiff
+*.npy
+data/
+results/
+ui_runs/
+validation_runs/
+统计结果/
+
+# Editor / OS / backup files
+*.bak
+*.bak-*
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

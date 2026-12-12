@@ -1,0 +1,28 @@
+# 四色荧光统计工具 · 依赖清单
+# 用法：
+#   conda create -n cellpose_cf python=3.12 -y
+#   conda activate cellpose_cf
+#   pip install -r requirements.txt
+#
+# 下列版本是 2026-11-07 在开发机上验证通过的（Windows 11 + Python 3.12.14）
+# 不要求一模一样，但要装齐，尤其是 cellpose 和 torch
+
+cellpose>=4.1.1
+torch>=2.10.0
+scikit-image>=0.26.0
+scipy
+numpy>=2.4
+pandas>=3.1
+tifffile>=2026.3.3
+Pillow
+matplotlib
+PyYAML>=6.0
+openpyxl
+xlwt
+readlif==0.6.6
+pytest
+
+# 说明：
+# · 本包已经把 cpsam 和 pancreas_nuclei_v1 两个模型放在 models/ 里，不用重新下载
+# · 有 NVIDIA 显卡的话，先按 pytorch.org 的命令装 CUDA 版 torch，再装其余
+# · tkinter 是 Python 自带，conda 环境默认有；报找不到就装 python-tk，或改用命令行模式

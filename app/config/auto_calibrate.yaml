@@ -1,0 +1,14 @@
+# 仅供新增 auto_calibrate 模块使用，不改变正式 config.yaml。
+model_path: ../../models/pancreas_nuclei_v1
+# 请将 negative_ref 修改为本地阴性对照目录路径（或通过命令行 --negative-ref 传入）
+negative_ref: ./data/negative_control
+negative_subdirs: [view1, view2, view3]
+# 像素坐标，左上闭、右下开；当前 1024x1024 SV 图的右下角标记区。
+# 不同尺寸/导出布局需人工检查并调整，可配置多个矩形。
+exclude_rectangles_px:
+  - [850, 950, 1024, 1024]
+channels:
+  DAPI: {channel: ch00, rgb_component: 2}
+  RFP: {channel: ch01, rgb_component: 0}
+  INS_SST: {channel: ch02, rgb_component: 0}
+  GCG: {channel: ch03, rgb_component: 1}

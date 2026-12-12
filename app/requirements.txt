@@ -1,0 +1,9 @@
+numpy
+pandas
+tifffile
+scipy
+Pillow
+matplotlib
+PyYAML
+pytest
+readlif==0.6.6

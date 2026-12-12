@@ -1,0 +1,86 @@
+# 四色共染配置：蓝色(DAPI) 只用于圈核与细胞编号；
+# 红(RFP)/绿(INS·SST)/白(GCG) 三个通道均为胞质蛋白，统一在核外扩 3 µm 区域内测量
+# threshold 目前全部为 null（待用阴性对照与单染片重新校准），
+# 阈值未定前 analyze.py 会拒绝出正式结果，这是刻意设的保护
+
+paths:
+  project_root: ..
+  rgbw_overlay_dir: 红绿白原图
+  original_dir: 00_original
+  channel_dir: 01_split_channels
+  channel_provenance_manifest: 05_colocalization_analysis/results/channel_provenance.csv
+  mask_dirs:
+  - 05_colocalization_analysis/generated_masks
+  - 02_train
+  - 03_test
+  model_path: ../models/pancreas_nuclei_v1
+  results_dir: 05_colocalization_analysis/results
+  logs_dir: 05_colocalization_analysis/logs
+file_matching:
+  channel_regex: ^(?P<raw_id>.+)\.tif \((?P<channel>blue|red|green|white)\)\.tif$
+  mask_regexes:
+  - ^(?P<raw_id>.+)\.tif \(blue\)_seg\.npy$
+  - ^(?P<raw_id>.+)_DAPI_cp_masks\.tif$
+  - ^(?P<raw_id>.+)_cp_masks\.tif$
+pixel_size_um: 1.5384615384615385
+import_rgbw:
+  scale_bar_um: 100.0
+reference_marker: RFP
+comparison_markers:
+- INS_SST
+- GCG
+analysis:
+  allow_derived_rgb_channels: false
+  exclude_border_cells: true
+  background_ring_inner_um: 0.0
+  background_ring_outer_um: 3.0
+  min_background_pixels: 20
+  qc_max_cell_labels: 250
+calibration:
+  expand_distances_um:
+  - 2.0
+  - 3.0
+  - 4.0
+  percentiles:
+  - 50
+  - 75
+  - 90
+  - 95
+  - 97.5
+  - 99
+  negative_control_manifest: null
+markers:
+  RFP:
+    role: reference
+    source_channel: red
+    display_color:
+    - 255
+    - 60
+    - 60
+    region_mode: expanded_nucleus
+    expand_distance_um: 3.0
+    classification_metric: background_corrected_median
+    threshold: null
+  INS_SST:
+    role: comparison
+    source_channel: green
+    display_color:
+    - 40
+    - 230
+    - 80
+    region_mode: expanded_nucleus
+    expand_distance_um: 3.0
+    classification_metric: background_corrected_median
+    threshold: null
+  GCG:
+    role: comparison
+    source_channel: white
+    display_color:
+    - 255
+    - 255
+    - 255
+    region_mode: expanded_nucleus
+    expand_distance_um: 3.0
+    classification_metric: background_corrected_median
+    threshold: null
+    optional_if_channel_missing: true
