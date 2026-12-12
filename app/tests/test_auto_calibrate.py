@@ -90,3 +90,65 @@ def test_preview_end_to_end_and_repeatability(tmp_path, monkeypatch):
     assert reports[0]['reference'] == reports[1]['reference']
     assert reports[0]['images'] == reports[1]['images']
     assert config_path.read_bytes() == before
+
+
+def test_custom_region_mode_and_expand_distance(tmp_path, monkeypatch):
+    import json
+    import sys
+    from pathlib import Path
+    from types import SimpleNamespace
+    import tifffile
+    import yaml
+    from scripts.auto_calibrate import run
+
+    batch = tmp_path / 'custom_region_batch'
+    batch.mkdir()
+    # Nucleus at [20:28, 20:28] has value 40; surrounding ring outside nucleus has value 200.
+    for channel in range(4):
+        image = np.full((64, 64), 5, np.uint8)
+        image[16:32, 16:32] = 200 if channel == 1 else 5
+        image[20:28, 20:28] = 40
+        tifffile.imwrite(batch / f'view_ch{channel:02d}_SV.tif', image)
+
+    source = Path(__file__).resolve().parents[1] / 'config'
+    config = yaml.safe_load((source / 'config.yaml').read_text(encoding='utf-8'))
+    config['markers']['RFP']['region_mode'] = 'nucleus'
+    config['markers']['INS_SST']['region_mode'] = 'expanded_nucleus'
+    config['markers']['INS_SST']['expand_distance_um'] = 5.0
+    config_path = tmp_path / 'config.yaml'
+    config_path.write_text(yaml.safe_dump(config), encoding='utf-8')
+
+    settings = yaml.safe_load((source / 'auto_calibrate.yaml').read_text(encoding='utf-8'))
+    settings.update(model_path=str(config_path), negative_ref=str(batch), negative_subdirs=['.'],
+                    exclude_rectangles_px=[[58, 58, 64, 64]])
+    settings_path = tmp_path / 'settings.yaml'
+    settings_path.write_text(yaml.safe_dump(settings), encoding='utf-8')
+
+    class Model:
+        def __init__(self, **kwargs):
+            pass
+
+        def eval(self, image, **kwargs):
+            labels = np.zeros(image.shape, np.int32)
+            labels[20:28, 20:28] = 1
+            return (labels,)
+
+    monkeypatch.setitem(sys.modules, 'cellpose', SimpleNamespace(version='test', models=SimpleNamespace(CellposeModel=Model)))
+    monkeypatch.setitem(sys.modules, 'torch', SimpleNamespace(manual_seed=lambda _: None,
+                        cuda=SimpleNamespace(is_available=lambda: False)))
+
+    out = tmp_path / 'out_custom'
+    args = SimpleNamespace(config=str(config_path), settings=str(settings_path), batch=str(batch),
+        out=str(out), negative_ref=None, image_id=None, max_images=1, dapi_ref=False, write_config=False)
+    assert run(args) == 0
+    report = json.loads((out / 'calibration.json').read_text(encoding='utf-8'))
+    # RFP is nucleus-only, so its median intensity should reflect nucleus (~40-5=35), not the 200 ring.
+    assert report['reference']['RFP']['neg_p99'] < 100
+    assert 'RFP:nucleus(0um)' in report['measurement']
+    assert 'INS_SST:expanded_nucleus(5um)' in report['measurement']
+
+    backup = write_config(config_path, {'INS_SST': 55.0}, expand_map={'INS_SST': 5.0})
+    assert backup.is_file()
+    updated = yaml.safe_load(config_path.read_text(encoding='utf-8'))
+    assert updated['markers']['INS_SST']['expand_distance_um'] == 5.0
+    assert updated['markers']['INS_SST']['threshold'] == 55.0

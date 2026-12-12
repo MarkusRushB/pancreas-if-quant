@@ -82,12 +82,30 @@ def corrected_threshold(neg_p99, bg_ref, bg_img, dapi_ratio, use_dapi):
             'threshold_used': threshold, 'method': method, 'warnings': warnings}
 
 
-def write_config(path, thresholds):
+def resolve_marker_regions(config, names):
+    modes = {}
+    expands = {}
+    for name in names:
+        marker_cfg = config['markers'][name]
+        mode = marker_cfg.get('region_mode') or 'expanded_nucleus'
+        modes[name] = mode
+        if mode == 'nucleus':
+            expands[name] = 0.0
+        else:
+            raw = marker_cfg.get('expand_distance_um')
+            expands[name] = 3.0 if raw is None else float(raw)
+    return modes, expands
+
+
+def write_config(path, thresholds, expand_map=None):
     path = Path(path)
     data = yaml.safe_load(path.read_text(encoding='utf-8'))
     for marker, threshold in thresholds.items():
         data['markers'][marker]['threshold'] = float(threshold)
-        data['markers'][marker]['expand_distance_um'] = 3.0
+        if expand_map and marker in expand_map:
+            data['markers'][marker]['expand_distance_um'] = float(expand_map[marker])
+        else:
+            data['markers'][marker].setdefault('expand_distance_um', 3.0)
         data['markers'][marker]['classification_metric'] = 'background_corrected_median'
     backup = path.with_name(path.name + '.bak-' + datetime.now().strftime('%Y%m%d-%H%M%S-%f'))
     shutil.copy2(path, backup)
@@ -103,6 +121,8 @@ def run(args):
     settings_path = Path(args.settings).resolve()
     settings = yaml.safe_load(settings_path.read_text(encoding='utf-8'))
     names = enabled_markers(config)
+    region_modes, expand_map = resolve_marker_regions(config, names)
+    max_expand_um = max(expand_map.values(), default=3.0)
     channels = settings['channels']
     if set(channels) != {'DAPI', *names}:
         raise ValueError('settings.channels 必须包含 DAPI 及配置内所有启用 marker')
@@ -213,7 +233,7 @@ def run(args):
             parameters.update(settings.get('positive_segmentation', {}))
         labels = np.asarray(model.eval(segmentation_input, **parameters)[0], dtype=np.int32)
         # Reject whole nuclei whose measurement or background ring could touch annotation pixels.
-        margin = int(np.ceil((3.0 + float(config['analysis']['background_ring_outer_um'])) / float(config['pixel_size_um']))) + 1
+        margin = int(np.ceil((max_expand_um + float(config['analysis']['background_ring_outer_um'])) / float(config['pixel_size_um']))) + 1
         forbidden = ndi.maximum_filter(excluded, size=2 * margin + 1)
         removed = np.unique(labels[forbidden]); removed = removed[removed > 0]
         labels[np.isin(labels, removed)] = 0
@@ -227,7 +247,7 @@ def run(args):
                'mask_path': str(mask_path), 'active_markers': ';'.join(names)}
         for name, image in images.items():
             if name != 'DAPI':
-                region = build_region_labels(labels, config['markers'][name], float(config['pixel_size_um']), 3.0)
+                region = build_region_labels(labels, config['markers'][name], float(config['pixel_size_um']), expand_map[name])
                 valid_bg = (~excluded) & (region == 0)
                 if not np.any(valid_bg):
                     raise ValueError(f'{identity}: 排除区域外没有可用背景')
@@ -237,9 +257,9 @@ def run(args):
             row['dapi_path' if name == 'DAPI' else f'{name}_path'] = str(path)
         for name in names:
             config['markers'][name]['threshold'] = None
-            config['markers'][name]['region_mode'] = 'expanded_nucleus'
+            config['markers'][name]['region_mode'] = region_modes[name]
         result = analyze_manifest_row(row, config, allow_null_thresholds=True,
-                                      expand_overrides_um={n: 3.0 for n in names})
+                                      expand_overrides_um=expand_map)
         cells = pd.DataFrame(result.per_cell)
         if cells.empty:
             negative_identity = any(identity == str(g[channels['DAPI']['channel']].resolve()) for g in negative.values())
@@ -328,6 +348,9 @@ def run(args):
     pd.DataFrame(logs).to_csv(out / 'calibration_log.csv', index=False, encoding='utf-8-sig')
     write_candidates = {n: (float(thresholds.loc[thresholds.marker == n, 'threshold_used'].median())
                             if thresholds.loc[thresholds.marker == n, 'threshold_used'].notna().any() else None) for n in names}
+    region_summary = ', '.join(
+        f'{n}:{region_modes[n]}({expand_map[n]:g}um)' for n in names
+    )
     report = dict(schema_version=1, threshold_status='候选背景阈值，未经阳性验证，需人工复核',
         historical_baseline_status='6445细胞及历史阈值：待重新确认，不作为验收真值',
         pilot=bool(args.max_images), negative_source=source, negative_roots=[str(p) for p in negative_roots],
@@ -338,7 +361,7 @@ def run(args):
         settings=settings, settings_sha256=hashlib.sha256(settings_path.read_bytes()).hexdigest(),
         config_sha256=hashlib.sha256(config_path.read_bytes()).hexdigest(),
         cellpose_version=cellpose.version, model_size=model_path.stat().st_size,
-        measurement='analyze_manifest_row; background_corrected_median; expanded_nucleus 3um',
+        measurement=f'analyze_manifest_row; background_corrected_median; {region_summary}',
         exclusion_policy='zero annotation before segmentation; remove whole nuclei within expansion+background halo; fill excluded marker pixels with valid global background median',
         reference=references, images=rows, provenance=provenance,
         config_write_policy='per-marker median of per-image threshold_used; static config does not implement per-image corrections',
@@ -347,7 +370,7 @@ def run(args):
     if args.write_config:
         if any(v is None for v in write_candidates.values()):
             raise ValueError('存在无法计算的阈值，禁止写回配置')
-        backup = write_config(config_path, write_candidates)
+        backup = write_config(config_path, write_candidates, expand_map=expand_map)
         (out / 'config_backup.txt').write_text(str(backup), encoding='utf-8')
     print(f'候选背景阈值预览完成: {out}', flush=True)
     return 0

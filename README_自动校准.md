@@ -1,6 +1,6 @@
 # 批次自动校准（候选背景阈值）
 
-新增模块 `app/scripts/auto_calibrate.py` 复用 `analyze_manifest_row` 的测量口径，固定核外扩 3 µm；未修改原 `calibrate.py`、`common.py`、GUI 或正式配置。历史 6445 细胞及旧阈值基线均为「待重新确认」，不用于当前验收。输出不是经过阳性验证的阳性阈值。
+新增模块 `app/scripts/auto_calibrate.py` 复用 `analyze_manifest_row` 的测量口径，按 `config.yaml` 中各 marker 的 `region_mode` 与 `expand_distance_um`（默认核外扩 3 µm）执行测量；未修改原 `calibrate.py`、`common.py`、GUI 或正式配置。历史 6445 细胞及旧阈值基线均为「待重新确认」，不用于当前验收。输出不是经过阳性验证的阳性阈值。
 
 ## 配置
 

@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.11 | 3.12](https://img.shields.io/badge/Python-3.11%20%7C%203.12-3776AB.svg)](https://www.python.org/)
-[![Tests](https://img.shields.io/badge/Unit%20Tests-33%20passed-brightgreen.svg)](#运行测试)
+[![Tests](https://img.shields.io/badge/Unit%20Tests-34%20passed-brightgreen.svg)](#运行测试)
 
 面向**四色免疫荧光切片（如胰岛/组织切片 DAPI + RFP + INS·SST + GCG）**的自动化细胞核分割、核外扩胞质定量、阳性阈值校准与一键 Excel 报告生成工具。
 
@@ -78,7 +78,7 @@ pancreas-if-quant/
 ├── app/
 │   ├── config/          # config.yaml 与 auto_calibrate.yaml 配置
 │   ├── scripts/         # GUI (ui_app.py)、统计分析、自动校准、Excel 导出脚本
-│   ├── tests/           # 33 项单元测试
+│   ├── tests/           # 34 项单元测试
 │   └── vendor/          # 内置 openpyxl / et_xmlfile
 ├── vendor/              # 内置 readlif 0.6.6（Leica LIF 读取）
 ├── models/              # 模型权重放置目录（见 models/README.md）
