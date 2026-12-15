@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.11 | 3.12](https://img.shields.io/badge/Python-3.11%20%7C%203.12-3776AB.svg)](https://www.python.org/)
-[![Tests](https://img.shields.io/badge/Unit%20Tests-34%20passed-brightgreen.svg)](#运行测试)
+[![Tests](https://img.shields.io/badge/Unit%20Tests-55%20passed-brightgreen.svg)](#运行测试)
 
 面向**四色免疫荧光切片（如胰岛/组织切片 DAPI + RFP + INS·SST + GCG）**的自动化细胞核分割、核外扩胞质定量、阳性阈值校准与一键 Excel 报告生成工具。
 
@@ -17,6 +17,7 @@
 - **严谨的胞质外扩与局部背景扣除**：支持按真实物理像素尺寸（`pixel_size_um`）进行核外扩（默认 3 µm）及局部背景环扣除，避免贴边细胞与背景漂移干扰。
 - **阴性对照自动校准与阳性验证**：内置 `auto_calibrate.py` 与 `positive_validation.py`，支持排除角标区域、DAPI 曝光归一参考、AUC / Cliff's delta 独立评估，且默认不自动覆写正式配置。
 - **一键可读 Excel 报告**：运行完成后自动输出包含「一页看懂 / 逐视野 / 逐细胞 / 参数与来源 / 运行日志」5 张工作表的 Excel 报告，也可随时双击 `导出Excel结果.bat` 重新导出。
+- **内置 Prism 风格统计与科研制图（`prism_plot`）**：支持直接读取 CSV / XLSX 宽表、长表或时间序列（如 IPGTT），自动执行两组/多组统计检验（Student t / Welch t / Mann-Whitney / ANOVA / Kruskal-Wallis + 事后检验）与逐样本梯形 AUC 计算，一次导出 **600 DPI PNG + 矢量 SVG/PDF** 及可直接粘贴回 GraphPad Prism 的 `prism_ready.xlsx`。
 
 ---
 
@@ -41,6 +42,17 @@ cd pancreas-if-quant
 
 ### 3. 启动图形界面
 双击 **`启动.bat`** 即可打开图形界面；如需单独排查依赖，双击 **`检查运行环境.bat`**。
+
+### 4. Prism 风格统计检验与制图（可选）
+统计完数据后，可直接用内置的 `run_prism_plot.py` 生成论文级柱状散点图、时间序列折线图、AUC 图与统计表：
+
+```powershell
+# 跑内置合成数据示例（柱状散点图 + IPGTT 折线/AUC）
+python run_prism_plot.py --demo --output outputs/demo
+
+# 从自己的 CSV 或 Excel 生成统计检验与 Prism 风格图
+python run_prism_plot.py --input your_data.xlsx --output outputs/my_plot --error sd --ylabel "Positive cells (%)"
+```
 
 ---
 
@@ -78,11 +90,13 @@ pancreas-if-quant/
 ├── app/
 │   ├── config/          # config.yaml 与 auto_calibrate.yaml 配置
 │   ├── scripts/         # GUI (ui_app.py)、统计分析、自动校准、Excel 导出脚本
-│   ├── tests/           # 34 项单元测试
+│   ├── tests/           # 55 项单元测试（含四色定量与 prism_plot 统计制图）
 │   └── vendor/          # 内置 openpyxl / et_xmlfile
+├── prism_plot/          # Prism 风格统计检验、柱状散点/折线/AUC 绘图与 Excel 导出包
 ├── vendor/              # 内置 readlif 0.6.6（Leica LIF 读取）
 ├── models/              # 模型权重放置目录（见 models/README.md）
 ├── launcher.py          # 统一启动与环境自检入口
+├── run_prism_plot.py    # Prism 风格统计制图独立命令行入口
 ├── 安装环境.bat          # Windows 一键创建 .venv 与安装依赖
 ├── 启动.bat              # 启动图形界面
 ├── 检查运行环境.bat      # 独立环境自检
@@ -95,7 +109,7 @@ pancreas-if-quant/
 ## 运行测试
 
 ```powershell
-$env:PYTHONPATH = "$PWD\app;$PWD\vendor"
+$env:PYTHONPATH = "$PWD;$PWD\app;$PWD\vendor"
 .\.venv\Scripts\python.exe -m pytest -q app\tests
 ```
 

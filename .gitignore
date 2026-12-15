@@ -18,6 +18,7 @@ wheelhouse/
 *.npy
 data/
 results/
+outputs/
 ui_runs/
 validation_runs/
 统计结果/

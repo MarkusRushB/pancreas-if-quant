@@ -11,6 +11,7 @@ cellpose>=4.1.1
 torch>=2.10.0
 scikit-image>=0.26.0
 scipy
+statsmodels
 numpy>=2.4
 pandas>=3.1
 tifffile>=2026.3.3
